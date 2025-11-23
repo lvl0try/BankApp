@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Discover and share bench spots around Germany">
+    <meta name="theme-color" content="#21808D">
+    <title>Bench Finder - Discover &amp; Share Bench Spots</title>
+    
+    <!-- Leaflet CSS - MUST load before Leaflet JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin=""/>
+    
+    <style>
+        /* Design System CSS Variables */
+        :root {
+            --color-white: rgba(255, 255, 255, 1);
+            --color-black: rgba(0, 0, 0, 1);
+            --color-cream-50: rgba(252, 252, 249, 1);
+            --color-cream-100: rgba(255, 255, 253, 1);
+            --color-gray-200: rgba(245, 245, 245, 1);
+            --color-gray-300: rgba(167, 169, 169, 1);
+            --color-gray-400: rgba(119, 124, 124, 1);
+            --color-slate-500: rgba(98, 108, 113, 1);
+            --color-brown-600: rgba(94, 82, 64, 1);
+            --color-charcoal-700: rgba(31, 33, 33, 1);
+            --color-charcoal-800: rgba(38, 40, 40, 1);
+            --color-slate-900: rgba(19, 52, 59, 1);
+            --color-teal-300: rgba(50, 184, 198, 1);
+            --color-teal-400: rgba(45, 166, 178, 1);
+            --color-teal-500: rgba(33, 128, 141, 1);
+            --color-teal-600: rgba(29, 116, 128, 1);
+            --color-teal-700: rgba(26, 104, 115, 1);
+            --color-brown-600-rgb: 94, 82, 64;
+            --color-teal-500-rgb: 33, 128, 141;
+            --color-slate-900-rgb: 19, 52, 59;
+            --color-background: var(--color-cream-50);
+            --color-surface: var(--color-cream-100);
+            --color-text: var(--color-slate-900);
+            --color-text-secondary: var(--color-slate-500);
+            --color-primary: var(--color-teal-500);
+            --color-primary-hover: var(--color-teal-600);
+            --color-primary-active: var(--color-teal-700);
+            --color-border: rgba(var(--color-brown-600-rgb), 0.2);
+            --color-card-border: rgba(var(--color-brown-600-rgb), 0.12);
+            --font-family-base: 'FKGroteskNeue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-size-sm: 12px;
+            --font-size-base: 14px;
+            --font-size-lg: 16px;
+            --font-size-xl: 18px;
+            --font-size-2xl: 20px;
+            --font-size-3xl: 24px;
+            --font-weight-normal: 400;
+            --font-weight-medium: 500;
+            --font-weight-semibold: 550;
+            --space-4: 4px;
+            --space-8: 8px;
+            --space-12: 12px;
+            --space-16: 16px;
+            --space-20: 20px;
+            --space-24: 24px;
+            --space-32: 32px;
+            --radius-base: 8px;
+            --radius-lg: 12px;
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --color-gray-400-rgb: 119, 124, 124;
+                --color-teal-300-rgb: 50, 184, 198;
+                --color-gray-300-rgb: 167, 169, 169;
+                --color-gray-200-rgb: 245, 245, 245;
+                --color-background: var(--color-charcoal-700);
+                --color-surface: var(--color-charcoal-800);
+                --color-text: var(--color-gray-200);
+                --color-text-secondary: rgba(var(--color-gray-300-rgb), 0.7);
+                --color-primary: var(--color-teal-300);
+                --color-primary-hover: var(--color-teal-400);
+                --color-border: rgba(var(--color-gray-400-rgb), 0.3);
+                --color-card-border: rgba(var(--color-gray-400-rgb), 0.2);
+            }
+        }
+
+        @font-face {
+            font-family: 'FKGroteskNeue';
+            src: url('https://r2cdn.perplexity.ai/fonts/FKGroteskNeue.woff2') format('woff2');
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-family-base);
+            background-color: var(--color-background);
+            color: var(--color-text);
+            line-height: 1.5;
+        }
+
+        .header {
+            background-color: var(--color-surface);
+            border-bottom: 1px solid var(--color-border);
+            padding: var(--space-16) var(--space-24);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: var(--space-12);
+        }
+
+        .header h1 {
+            font-size: var(--font-size-2xl);
+            font-weight: var(--font-weight-semibold);
+            color: var(--color-text);
+        }
+
+        .header-controls {
+            display: flex;
+            gap: var(--space-12);
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: var(--space-8) var(--space-16);
+            border-radius: var(--radius-base);
+            border: none;
+            cursor: pointer;
+            font-size: var(--font-size-base);
+            font-weight: var(--font-weight-medium);
+            transition: all 0.2s;
+            font-family: var(--font-family-base);
+        }
+
+        .btn-primary {
+            background-color: var(--color-primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--color-primary-hover);
+        }
+
+        .btn-secondary {
+            background-color: var(--color-surface);
+            color: var(--color-text);
+            border: 1px solid var(--color-border);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--color-background);
+        }
+
+        .language-selector {
+            padding: var(--space-8) var(--space-12);
+            border-radius: var(--radius-base);
+            border: 1px solid var(--color-border);
+            background-color: var(--color-surface);
+            color: var(--color-text);
+            font-size: var(--font-size-base);
+            cursor: pointer;
+            font-family: var(--font-family-base);
+        }
+
+        #map {
+            height: calc(100vh - 80px);
+            width: 100%;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            overflow-y: auto;
+        }
+
+        .modal.active {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: var(--space-20);
+        }
+
+        .modal-content {
+            background-color: var(--color-surface);
+            border-radius: var(--radius-lg);
+            padding: var(--space-24);
+            max-width: 600px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--space-20);
+        }
+
+        .modal-header h2 {
+            font-size: var(--font-size-xl);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .close {
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--color-text-secondary);
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+
+        .close:hover {
+            color: var(--color-text);
+        }
+
+        .form-group {
+            margin-bottom: var(--space-16);
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: var(--space-8);
+            font-weight: var(--font-weight-medium);
+            font-size: var(--font-size-base);
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: var(--space-8) var(--space-12);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-base);
+            font-size: var(--font-size-base);
+            background-color: var(--color-background);
+            color: var(--color-text);
+            font-family: var(--font-family-base);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .star-rating {
+            display: flex;
+            gap: var(--space-4);
+            font-size: 24px;
+        }
+
+        .star {
+            cursor: pointer;
+            color: #ddd;
+            transition: color 0.2s;
+        }
+
+        .star.active,
+        .star:hover {
+            color: #FFB800;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: var(--color-surface);
+            padding: var(--space-16);
+            border-radius: var(--radius-base);
+            box-shadow: var(--shadow-md);
+            z-index: 500;
+            border: 1px solid var(--color-border);
+        }
+
+        .legend h3 {
+            font-size: var(--font-size-base);
+            margin-bottom: var(--space-12);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: var(--space-8);
+            margin-bottom: var(--space-8);
+            font-size: var(--font-size-sm);
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid var(--color-border);
+        }
+
+        .bench-photo {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            border-radius: var(--radius-base);
+            margin-bottom: var(--space-16);
+        }
+
+        .bench-info {
+            margin-bottom: var(--space-16);
+        }
+
+        .bench-info p {
+            margin-bottom: var(--space-8);
+            color: var(--color-text-secondary);
+        }
+
+        .rating-display {
+            display: flex;
+            gap: var(--space-4);
+            color: #FFB800;
+            font-size: 18px;
+        }
+
+        .comments-section {
+            margin-top: var(--space-24);
+            padding-top: var(--space-24);
+            border-top: 1px solid var(--color-border);
+        }
+
+        .comments-section h3 {
+            font-size: var(--font-size-lg);
+            margin-bottom: var(--space-16);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .comment {
+            background-color: var(--color-background);
+            padding: var(--space-12);
+            border-radius: var(--radius-base);
+            margin-bottom: var(--space-12);
+        }
+
+        .comment-author {
+            font-weight: var(--font-weight-semibold);
+            margin-bottom: var(--space-4);
+            font-size: var(--font-size-sm);
+        }
+
+        .comment-text {
+            color: var(--color-text-secondary);
+            font-size: var(--font-size-sm);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: var(--space-12);
+            margin-top: var(--space-16);
+        }
+
+        .install-prompt {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            z-index: 2000;
+            max-width: 400px;
+            width: 90%;
+            display: none;
+            border: 1px solid var(--color-border);
+        }
+
+        .install-prompt.show {
+            display: block;
+        }
+
+        .install-prompt h3 {
+            font-size: var(--font-size-lg);
+            margin-bottom: var(--space-12);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .install-prompt p {
+            margin-bottom: var(--space-16);
+            color: var(--color-text-secondary);
+            font-size: var(--font-size-sm);
+        }
+
+        .install-prompt-buttons {
+            display: flex;
+            gap: var(--space-12);
+        }
+
+        .all-benches-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .bench-item {
+            padding: var(--space-12);
+            border-bottom: 1px solid var(--color-border);
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .bench-item:hover {
+            background-color: var(--color-background);
+        }
+
+        .bench-item h4 {
+            font-size: var(--font-size-base);
+            margin-bottom: var(--space-4);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .bench-item-rating {
+            display: flex;
+            gap: var(--space-4);
+            color: #FFB800;
+            font-size: var(--font-size-sm);
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .header-controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            #map {
+                height: calc(100vh - 140px);
+            }
+
+            .legend {
+                bottom: 10px;
+                right: 10px;
+                padding: var(--space-12);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 id="appTitle">🪑 Bench Finder</h1>
+        <div class="header-controls">
+            <select class="language-selector" id="languageSelector">
+                <option value="en">🇬🇧 English</option>
+                <option value="de">🇩🇪 Deutsch</option>
+                <option value="es">🇪🇸 Español</option>
+                <option value="fr">🇫🇷 Français</option>
+                <option value="it">🇮🇹 Italiano</option>
+                <option value="ja">🇯🇵 日本語</option>
+            </select>
+            <button class="btn btn-primary" id="addBenchBtn">+ Add Bench Spot</button>
+            <button class="btn btn-secondary" id="viewAllBtn">View All</button>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="legend">
+        <h3 id="legendTitle">Rating Legend</h3>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #22C55E;"></div>
+            <span id="legendExcellent">Excellent (4-5⭐)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #FFB800;"></div>
+            <span id="legendGood">Good (3-4⭐)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #F59E0B;"></div>
+            <span id="legendFair">Fair (2-3⭐)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #EF4444;"></div>
+            <span id="legendPoor">Poor (&lt;2⭐)</span>
+        </div>
+    </div>
+
+    <!-- Add Bench Modal -->
+    <div id="addBenchModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="addBenchTitle">Add New Bench Spot</h2>
+                <button class="close" id="closeAddModal">&times;</button>
+            </div>
+            <form id="addBenchForm">
+                <div class="form-group">
+                    <label for="benchName" id="labelBenchName">Bench Name:</label>
+                    <input type="text" id="benchName" required>
+                </div>
+                <div class="form-group">
+                    <label for="benchDescription" id="labelDescription">Description:</label>
+                    <textarea id="benchDescription" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label id="labelViewRating">View Rating:</label>
+                    <div class="star-rating" id="viewRating">
+                        <span class="star" data-rating="1">★</span>
+                        <span class="star" data-rating="2">★</span>
+                        <span class="star" data-rating="3">★</span>
+                        <span class="star" data-rating="4">★</span>
+                        <span class="star" data-rating="5">★</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label id="labelConditionRating">Condition Rating:</label>
+                    <div class="star-rating" id="conditionRating">
+                        <span class="star" data-rating="1">★</span>
+                        <span class="star" data-rating="2">★</span>
+                        <span class="star" data-rating="3">★</span>
+                        <span class="star" data-rating="4">★</span>
+                        <span class="star" data-rating="5">★</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="benchPhoto" id="labelPhoto">Upload Photo (optional):</label>
+                    <input type="file" id="benchPhoto" accept="image/*" capture="environment" style="display: none;">
+                    <button type="button" class="btn btn-secondary" id="photoUploadBtn" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <span style="font-size: 20px;">📷</span>
+                        <span id="photoUploadBtnText">Take/Upload Photo</span>
+                    </button>
+                    <div id="photoPreview" style="margin-top: 12px; display: none;">
+                        <img id="photoPreviewImg" style="width: 100%; max-height: 200px; object-fit: cover; border-radius: var(--radius-base); border: 1px solid var(--color-border);">
+                        <p id="photoPreviewStatus" style="font-size: var(--font-size-sm); color: var(--color-text-secondary); margin-top: 8px; text-align: center;"></p>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;" id="submitBench">Add Bench</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- View Bench Modal -->
+    <div id="viewBenchModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="viewBenchTitle">Bench Details</h2>
+                <button class="close" id="closeViewModal">&times;</button>
+            </div>
+            <div id="benchDetails"></div>
+        </div>
+    </div>
+
+    <!-- View All Benches Modal -->
+    <div id="viewAllModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="viewAllTitle">All Bench Spots</h2>
+                <button class="close" id="closeAllModal">&times;</button>
+            </div>
+            <div class="all-benches-list" id="allBenchesList"></div>
+        </div>
+    </div>
+
+    <!-- Install Prompt -->
+    <div class="install-prompt" id="installPrompt">
+        <h3 id="installTitle">Install Bench Finder</h3>
+        <p id="installText">Add this app to your home screen for quick access and offline use!</p>
+        <div class="install-prompt-buttons">
+            <button class="btn btn-primary" id="installBtn">Install</button>
+            <button class="btn btn-secondary" id="dismissInstallBtn">Not Now</button>
+        </div>
+    </div>
+
+    <!-- Leaflet JS - MUST load after Leaflet CSS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
+            crossorigin=""></script>
+    
+    <script src="app.js"></script>
+</body>
+</html>
